@@ -1,11 +1,16 @@
+
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { collection, addDoc, getDocs, updateDoc, doc } from "firebase/firestore";
-import { db } from "../services/firebaseConfig";
-import { criptografarSenha } from "../utils/crypto";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+} from "firebase/auth";
+import { doc, setDoc, getDoc } from "firebase/firestore";
+import { auth, db } from "../services/firebaseConfig";
 import { styles } from "../styles/app.styles";
 
 export default function Login() {
@@ -16,51 +21,74 @@ export default function Login() {
   const [modo, setModo] = useState("login"); //controle de qual tela está(login, cadastro ou esqueci)
 
   async function lidarComBotao() { //funcao ao clicar no botao
-    if (email === "" || senha === "" || (modo === "cadastro" && nome === "")) { //verificação
+    const emailFormatado = email.toLowerCase().trim(); //email em letras minusculas e sem espaços
+
+    if (emailFormatado === "" || (modo !== "esqueci" && senha === "") || (modo === "cadastro" && nome.trim() === "")) { //verificação
       Alert.alert("Aviso!", "Preencha todos os campos!");
       return;
     }
 
-    //email em letras minusculas e conversao da senha em codigo base64
-    const emailFormatado = email.toLowerCase().trim();
-    const senhaCriptografada = criptografarSenha(senha);
+    try {
+      if (modo === "cadastro") { //conta nova
+        const usuario = await createUserWithEmailAndPassword(
+          auth,
+          emailFormatado,
+          senha
+        );
 
-    if (modo === "cadastro") { //conta nova
-      await addDoc(collection(db, "usuarios"), { //grava nome, email e senha já criptografados
-        nome: nome.trim(),
-        email: emailFormatado,
-        senha: senhaCriptografada,
-      });
-      Alert.alert("Aviso!", "Conta criada com sucesso!");
-      setModo("login"); //volta pra tela de login
-      setSenha(""); //limpa o campo
-    } else if (modo === "esqueci") { //redefinição da senha
-      const dados = await getDocs(collection(db, "usuarios")); //busca os users cadastrados no firebase
-      const usuarioDoc = dados.docs.find((d) => d.data().email === emailFormatado); //procura o doc com o email digitado
-
-      if (usuarioDoc) { //se email encontrado no banco, atualiza a senha
-        await updateDoc(doc(db, "usuarios", usuarioDoc.id), {
-          senha: senhaCriptografada,
+        await setDoc(doc(db, "usuarios", usuario.user.uid), { //grava nome e email do funcionario no firebase
+          nome: nome.trim(),
+          email: emailFormatado,
         });
-        Alert.alert("Aviso!", "Nova senha salva!");
+
+        Alert.alert("Aviso!", "Conta criada com sucesso!");
+        setModo("login"); //volta pra tela de login
+        setSenha(""); //limpa o campo
+        setNome("");
+
+      } else if (modo === "esqueci") { //redefinição da senha
+        await sendPasswordResetEmail(auth, emailFormatado); //envia um email para redefinir a senha
+
+        Alert.alert("Aviso!", "Confira seu e-mail para redefinir a senha!");
         setModo("login");
         setSenha("");
+
       } else {
-        Alert.alert("Aviso!", "E-mail não encontrado!");
+        const usuario = await signInWithEmailAndPassword(
+          auth,
+          emailFormatado,
+          senha
+        ); //verifica o email e a senha pelo firebase authentication
+
+        const usuarioDoc = await getDoc(
+          doc(db, "usuarios", usuario.user.uid)
+        ); //busca os dados do funcionario no firestore
+
+        const nomeUsuario = usuarioDoc.exists()
+          ? usuarioDoc.data().nome
+          : "Funcionário";
+
+        if (usuario) { //se encontrados
+          await AsyncStorage.setItem("@usuario_nome", nomeUsuario);
+          router.replace("/home"); //volta pra tela inicial e evita a volta pro login
+        }
       }
-    } else {
-      const dados = await getDocs(collection(db, "usuarios")); //leitura de todos os users do fire
-      const listaUsuarios = dados.docs.map((d) => d.data()); //pega os dados de cada doc
-
-      const encontrado = listaUsuarios.find(
-        (u) => u.email === emailFormatado && u.senha === senhaCriptografada //procura um usuario que tenha exatamente o mesmo email e senha
-      );
-
-      if (encontrado) { //se encontrados
-        await AsyncStorage.setItem("@usuario_nome", encontrado.nome || "Funcionário");
-        router.replace("/home"); //volta pra tela inicial e evita a volta pro login
+    } catch (erro) {
+      if (erro.code === "auth/email-already-in-use") {
+        Alert.alert("Aviso!", "Este e-mail já está cadastrado.");
+      } else if (erro.code === "auth/invalid-email") {
+        Alert.alert("Aviso!", "Digite um e-mail válido.");
+      } else if (erro.code === "auth/weak-password") {
+        Alert.alert("Aviso!", "A senha deve ter pelo menos 6 caracteres.");
+      } else if (
+        erro.code === "auth/invalid-credential" ||
+        erro.code === "auth/user-not-found" ||
+        erro.code === "auth/wrong-password"
+      ) {
+        Alert.alert("Aviso!", "E-mail ou senha incorretos!");
       } else {
-        Alert.alert("Aviso!", "E-mail ou senha incorretos!"); //avisa o erro
+        Alert.alert("Erro", "Não foi possível realizar a operação. Tente novamente.");
+        console.log(erro);
       }
     }
   }
@@ -74,7 +102,7 @@ export default function Login() {
           {modo === "cadastro"
             ? "Crie sua conta de acesso"
             : modo === "esqueci"
-            ? "Digite seu e-mail e a nova senha"
+            ? "Digite seu e-mail para recuperar a senha"
             : "Gestão de Padaria & Forno"}
         </Text>
       </View>
@@ -97,26 +125,31 @@ export default function Login() {
         style={styles.input}
       />
 
-      <TextInput
-        placeholder={modo === "esqueci" ? "Digite a nova senha" : "Sua senha"}
-        secureTextEntry={true}
-        value={senha}
-        onChangeText={setSenha}
-        style={styles.input}
-      />
+      {modo !== "esqueci" ? (
+        <TextInput
+          placeholder="Sua senha"
+          secureTextEntry={true}
+          value={senha}
+          onChangeText={setSenha}
+          style={styles.input}
+        />
+      ) : null}
 
       <TouchableOpacity onPress={lidarComBotao} style={styles.botao}>
         <Text style={styles.textoBotao}>
           {modo === "cadastro"
             ? "Cadastrar"
             : modo === "esqueci"
-            ? "Redefinir Senha"
+            ? "Enviar recuperação"
             : "Entrar"}
         </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        onPress={() => setModo(modo === "login" ? "cadastro" : "login")}
+        onPress={() => {
+          setModo(modo === "login" ? "cadastro" : "login");
+          setSenha("");
+        }}
         style={{ alignItems: "center", marginTop: 10 }}
       >
         <Text style={{ color: "#7A6A5E" }}>

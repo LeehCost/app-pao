@@ -16,7 +16,7 @@ export default function Temporizador() {
           if (item.ativo && item.restante > 1) { //se estiver ligado e ainda faltar tempo
             return { ...item, restante: item.restante - 1 }; //decrementa um segundo da contagem
           } else if (item.ativo && item.restante === 1) { //quando chegar a zero
-            Vibration.vibrate(true); //vibra em pulsos
+            Vibration.vibrate([500, 500], true); //vibra em pulsos
             Alert.alert(
               "Aviso!",
               `Tempo esgotado: ${item.nome} está pronto!`,
@@ -80,7 +80,7 @@ export default function Temporizador() {
       <View style={styles.headerCard}>
         <View>
           <Text style={styles.headerTitulo}>Fornos & Temporizador</Text>
-          <Text style={styles.headerSubtitulo}>Controle várias fornadas ao mesmo tempo</Text>
+          <Text style={styles.headerSubtitulo}>Controle de Fornadas</Text>
         </View>
         <MaterialIcons name="timer" size={34} color="#C67C4E" />
       </View>

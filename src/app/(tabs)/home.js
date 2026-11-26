@@ -1,3 +1,4 @@
+
 import React, { useState, useCallback } from "react"; //importação react e o hook usestate para guardar dados na tela
 import { View, Text, TextInput, TouchableOpacity, FlatList, Alert } from "react-native"; //componentes visuais e a caixinha de aviso
 import { useFocusEffect } from "expo-router";
@@ -29,10 +30,15 @@ export default function Home() {
 
     try {
       const snapProducao = await getDocs(collection(db, "producao"));
-      setTotalFornadas(snapProducao.size);
 
-      const snapTarefas = await getDocs(collection(db, "tarefas"));
-      const pendentes = snapTarefas.docs.filter((d) => !d.data().concluida);
+      const itens = snapProducao.docs.map((d) => d.data());
+
+      setTotalFornadas(itens.length);
+
+      const pendentes = itens.filter(
+        (item) => (item.status || "Em preparo") !== "Pronto"
+      );
+
       setTarefasPendentes(pendentes.length);
     } catch (erro) {}
   }
@@ -60,7 +66,7 @@ export default function Home() {
       <View style={styles.headerCard}>
         <View>
           <Text style={styles.headerTitulo}>Olá, {nomeUsuario}!</Text>
-          <Text style={styles.headerSubtitulo}>Resumo da padaria hoje</Text>
+          <Text style={styles.headerSubtitulo}>Resumo diário</Text>
         </View>
         <MaterialIcons name="storefront" size={34} color="#C67C4E" />
       </View>
@@ -70,23 +76,23 @@ export default function Home() {
           <Text style={{ fontSize: 26, fontWeight: "bold", color: "#C67C4E" }}>
             {totalFornadas}
           </Text>
-          <Text style={styles.cardTitulo}>Fornadas Ativas</Text>
+          <Text style={styles.cardTitulo}>Fornadas Cadastradas</Text>
         </View>
 
         <View style={[styles.card, { flex: 1, marginLeft: 6, flexDirection: "column", alignItems: "flex-start" }]}>
           <Text style={{ fontSize: 26, fontWeight: "bold", color: "#2F2D2C" }}>
             {tarefasPendentes}
           </Text>
-          <Text style={styles.cardTitulo}>Tarefas Pendentes</Text>
+          <Text style={styles.cardTitulo}>Fornadas Pendentes</Text>
         </View>
       </View>
 
       <Text style={{ fontSize: 16, fontWeight: "bold", color: "#2F2D2C", marginBottom: 8 }}>
-        Lista de Faltas / Insumos (Offline)
+        Lista de Insumos (Offline)
       </Text>
 
       <TextInput
-        placeholder="Ex: Farinha de trigo, Fermento..." //texto quando o campo estiver vazio
+        placeholder="Ex: Farinha de trigo..." //texto quando o campo estiver vazio
         value={insumo} //une o texto a variavel
         onChangeText={setInsumo} //atualiza a variavel
         style={styles.input} //aplicação de estilo
