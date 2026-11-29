@@ -10,6 +10,7 @@ export const styles = StyleSheet.create({
   topo: {
     alignItems: "center",
     marginBottom: 24,
+    
   },
   titulo: {
     fontSize: 26,

@@ -1,11 +1,9 @@
-
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  createUserWithEmailAndPassword,
+import {createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
 } from "firebase/auth";
@@ -30,11 +28,7 @@ export default function Login() {
 
     try {
       if (modo === "cadastro") { //conta nova
-        const usuario = await createUserWithEmailAndPassword(
-          auth,
-          emailFormatado,
-          senha
-        );
+        const usuario = await createUserWithEmailAndPassword(auth, emailFormatado, senha);
 
         await setDoc(doc(db, "usuarios", usuario.user.uid), { //grava nome e email do funcionario no firebase
           nome: nome.trim(),
@@ -48,25 +42,18 @@ export default function Login() {
 
       } else if (modo === "esqueci") { //redefinição da senha
         await sendPasswordResetEmail(auth, emailFormatado); //envia um email para redefinir a senha
-
         Alert.alert("Aviso!", "Confira seu e-mail para redefinir a senha!");
         setModo("login");
         setSenha("");
 
       } else {
-        const usuario = await signInWithEmailAndPassword(
-          auth,
-          emailFormatado,
-          senha
-        ); //verifica o email e a senha pelo firebase authentication
+        const usuario = await signInWithEmailAndPassword(auth, emailFormatado, senha); //verifica o email e a senha pelo firebase authentication
+        const usuarioDoc = await getDoc(doc(db, "usuarios", usuario.user.uid)); //busca os dados do funcionario no firestore
 
-        const usuarioDoc = await getDoc(
-          doc(db, "usuarios", usuario.user.uid)
-        ); //busca os dados do funcionario no firestore
-
-        const nomeUsuario = usuarioDoc.exists()
-          ? usuarioDoc.data().nome
-          : "Funcionário";
+        let nomeUsuario = "Funcionário";
+        if (usuarioDoc.exists()) {
+          nomeUsuario = usuarioDoc.data().nome;
+        }
 
         if (usuario) { //se encontrados
           await AsyncStorage.setItem("@usuario_nome", nomeUsuario);
@@ -74,23 +61,33 @@ export default function Login() {
         }
       }
     } catch (erro) {
+      console.log("ERRO FIREBASE:", erro.code, erro.message); //mostra o erro no console para identificar o problema
+
       if (erro.code === "auth/email-already-in-use") {
         Alert.alert("Aviso!", "Este e-mail já está cadastrado.");
       } else if (erro.code === "auth/invalid-email") {
         Alert.alert("Aviso!", "Digite um e-mail válido.");
       } else if (erro.code === "auth/weak-password") {
         Alert.alert("Aviso!", "A senha deve ter pelo menos 6 caracteres.");
-      } else if (
-        erro.code === "auth/invalid-credential" ||
-        erro.code === "auth/user-not-found" ||
-        erro.code === "auth/wrong-password"
-      ) {
+      } else if (erro.code === "auth/invalid-credential" || erro.code === "auth/user-not-found" || erro.code === "auth/wrong-password") {
         Alert.alert("Aviso!", "E-mail ou senha incorretos!");
       } else {
         Alert.alert("Erro", "Não foi possível realizar a operação. Tente novamente.");
-        console.log(erro);
       }
     }
+  }
+
+  function pegarSubtitulo() {
+    if (modo === "cadastro") return "Crie sua conta de acesso";
+    if (modo === "esqueci") return "Digite seu e-mail para recuperar a senha";
+    return "Gestão de Padaria & Forno";
+  }
+
+  // Função simples para o texto do botão
+  function pegarTextoBotao() {
+    if (modo === "cadastro") return "Cadastrar";
+    if (modo === "esqueci") return "Enviar recuperação";
+    return "Entrar";
   }
 
   return (
@@ -98,23 +95,17 @@ export default function Login() {
       <View style={styles.topo}>
         <MaterialIcons name="bakery-dining" size={64} color="#C67C4E" />
         <Text style={styles.titulo}>Pão Doca</Text>
-        <Text style={styles.subtitulo}>
-          {modo === "cadastro"
-            ? "Crie sua conta de acesso"
-            : modo === "esqueci"
-            ? "Digite seu e-mail para recuperar a senha"
-            : "Gestão de Padaria & Forno"}
-        </Text>
+        <Text style={styles.subtitulo}>{pegarSubtitulo()}</Text>
       </View>
 
-      {modo === "cadastro" ? (
+      {modo === "cadastro" && (
         <TextInput
           placeholder="Seu nome (ex: Letícia)"
           value={nome}
           onChangeText={setNome}
           style={styles.input}
         />
-      ) : null}
+      )}
 
       <TextInput
         placeholder="Seu e-mail"
@@ -125,7 +116,7 @@ export default function Login() {
         style={styles.input}
       />
 
-      {modo !== "esqueci" ? (
+      {modo !== "esqueci" && (
         <TextInput
           placeholder="Sua senha"
           secureTextEntry={true}
@@ -133,21 +124,19 @@ export default function Login() {
           onChangeText={setSenha}
           style={styles.input}
         />
-      ) : null}
+      )}
 
       <TouchableOpacity onPress={lidarComBotao} style={styles.botao}>
-        <Text style={styles.textoBotao}>
-          {modo === "cadastro"
-            ? "Cadastrar"
-            : modo === "esqueci"
-            ? "Enviar recuperação"
-            : "Entrar"}
-        </Text>
+        <Text style={styles.textoBotao}>{pegarTextoBotao()}</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         onPress={() => {
-          setModo(modo === "login" ? "cadastro" : "login");
+          if (modo === "login") {
+            setModo("cadastro");
+          } else {
+            setModo("login");
+          }
           setSenha("");
         }}
         style={{ alignItems: "center", marginTop: 10 }}
@@ -157,16 +146,14 @@ export default function Login() {
         </Text>
       </TouchableOpacity>
 
-      {modo === "login" ? (
+      {modo === "login" && (
         <TouchableOpacity
           onPress={() => setModo("esqueci")}
           style={{ alignItems: "center", marginTop: 12 }}
         >
-          <Text style={{ color: "#C67C4E", fontWeight: "bold" }}>
-            Esqueci minha senha
-          </Text>
+          <Text style={{ color: "#C67C4E", fontWeight: "bold" }}>Esqueci minha senha</Text>
         </TouchableOpacity>
-      ) : null}
+      )}
     </View>
   );
 }

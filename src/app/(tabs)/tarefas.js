@@ -55,14 +55,23 @@ export default function Tarefas() {
   }
 
   async function limparConcluidas() {
-    const concluidas = listaTarefas.filter((item) => item.concluida);
-    for (const item of concluidas) {
-      await deleteDoc(doc(db, "tarefas", item.id));
+    for (let i = 0; i < listaTarefas.length; i++) {
+      if (listaTarefas[i].concluida === true) {
+        await deleteDoc(doc(db, "tarefas", listaTarefas[i].id));
+      }
     }
     buscarTarefas();
   }
 
-  const temConcluidas = listaTarefas.some((item) => item.concluida);
+  // Verifica de forma simples se existe alguma tarefa concluída
+  function verificarConcluidas() {
+    for (let i = 0; i < listaTarefas.length; i++) {
+      if (listaTarefas[i].concluida === true) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   return (
     <View style={styles.container}>
@@ -92,7 +101,7 @@ export default function Tarefas() {
         <Text style={styles.textoBotao}>Salvar Tarefa</Text>
       </TouchableOpacity>
 
-      {temConcluidas ? (
+      {verificarConcluidas() && (
         <TouchableOpacity
           onPress={limparConcluidas}
           style={{ alignSelf: "flex-end", marginBottom: 10 }}
@@ -101,7 +110,7 @@ export default function Tarefas() {
             Limpar Concluídas
           </Text>
         </TouchableOpacity>
-      ) : null}
+      )}
 
       <FlatList
         data={listaTarefas}

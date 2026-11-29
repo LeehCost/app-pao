@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"; //para medir
 export default function TabLayout() {
   const insets = useSafeAreaInsets(); // utilizada para pegar o tamanho da barra de botoes do sistema
 
-  return (
+  return ( //cor da linha fina do topo Border top color
     <Tabs
       screenOptions={{
         headerShown: false, //esconde o cabeçalho padrão
@@ -13,9 +13,10 @@ export default function TabLayout() {
         tabBarInactiveTintColor: "#9E8E82",
         tabBarStyle: {
           backgroundColor: "#FFFFFF", 
-          borderTopColor: "#E5D5C5", //cor da linha fina do topo
+          borderTopColor: "#E5D5C5",  
           height: 60 + insets.bottom, // ajuste da altura da barra e soma o espaço com os botoes do celular          paddingBottom: 8 + insets.bottom,
-          paddingTop: 6, //esse padding é o espaçamento superior da barra
+          paddingTop: 6, 
+          //esse padding é o espaçamento superior da barra
         },
       }}
     >

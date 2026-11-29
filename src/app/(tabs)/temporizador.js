@@ -11,30 +11,55 @@ export default function Temporizador() {
 
   useEffect(() => { //monitora o cronometro a cada seg quando estiver ativo
     const intervalo = setInterval(() => { //criação do relogio que roda a cada milissegundo
-      setTimers((listaAtual) =>
-        listaAtual.map((item) => {
+      setTimers((listaAtual) => {
+        const novaLista = [];
+
+        for (let i = 0; i < listaAtual.length; i++) {
+          const item = listaAtual[i];
+
           if (item.ativo && item.restante > 1) { //se estiver ligado e ainda faltar tempo
-            return { ...item, restante: item.restante - 1 }; //decrementa um segundo da contagem
+            novaLista.push({
+              id: item.id,
+              nome: item.nome,
+              restante: item.restante - 1, //decrementa um segundo da contagem
+              ativo: item.ativo,
+            });
           } else if (item.ativo && item.restante === 1) { //quando chegar a zero
             Vibration.vibrate([500, 500], true); //vibra em pulsos
             Alert.alert(
               "Aviso!",
-              `Tempo esgotado: ${item.nome} está pronto!`,
+              "Tempo esgotado: " + item.nome + " está pronto!",
               [{ text: "OK", onPress: () => Vibration.cancel() }]
             );
-            return { ...item, restante: 0, ativo: false }; //desliga o cronometro
+            novaLista.push({
+              id: item.id,
+              nome: item.nome,
+              restante: 0,
+              ativo: false, //desliga o cronometro
+            });
+          } else {
+            novaLista.push(item);
           }
-          return item;
-        })
-      );
+        }
+
+        return novaLista;
+      });
     }, 1000);
 
     return () => clearInterval(intervalo); //limpa o relogio da memoria para evitar travamentos
   }, []);
 
   function adicionarTimer() { //quando for clicado iniciar
-    const min = parseFloat(minutos.replace(",", ".")) || 0;
-    const seg = parseInt(segundos) || 0; //conversao do texto digitado para int
+    let min = parseFloat(minutos.replace(",", "."));
+    if (isNaN(min)) {
+      min = 0;
+    }
+
+    let seg = parseInt(segundos); //conversao do texto digitado para int
+    if (isNaN(seg)) {
+      seg = 0;
+    }
+
     const totalSegundos = Math.round(min * 60 + seg);
 
     if (totalSegundos <= 0) { //verificação se é maior que zero
@@ -42,14 +67,20 @@ export default function Temporizador() {
       return;
     }
 
+    let nomeFinal = nomeFornada.trim();
+    if (nomeFinal === "") {
+      nomeFinal = "Fornada #" + (timers.length + 1);
+    }
+
     const novoTimer = {
-      id: Date.now().toString(),
-      nome: nomeFornada.trim() || "Fornada #" + (timers.length + 1),
+      id: String(Date.now()),
+      nome: nomeFinal,
       restante: totalSegundos,
       ativo: true, //inicia a contagem
     };
 
-    setTimers([novoTimer, ...timers]);
+    const novaLista = [novoTimer].concat(timers);
+    setTimers(novaLista);
     setNomeFornada("");
     setMinutos("");
     setSegundos("");
@@ -57,14 +88,36 @@ export default function Temporizador() {
 
   function alternarPausa(id) {
     Vibration.cancel(); //para a vibração
-    setTimers(
-      timers.map((t) => (t.id === id && t.restante > 0 ? { ...t, ativo: !t.ativo } : t)) //pausa
-    );
+    const novaLista = [];
+
+    for (let i = 0; i < timers.length; i++) {
+      const t = timers[i];
+      if (t.id === id && t.restante > 0) {
+        novaLista.push({
+          id: t.id,
+          nome: t.nome,
+          restante: t.restante,
+          ativo: !t.ativo, //pausa
+        });
+      } else {
+        novaLista.push(t);
+      }
+    }
+
+    setTimers(novaLista);
   }
 
   function removerTimer(id) {
     Vibration.cancel(); //para a vibração
-    setTimers(timers.filter((t) => t.id !== id));
+    const novaLista = [];
+
+    for (let i = 0; i < timers.length; i++) {
+      if (timers[i].id !== id) {
+        novaLista.push(timers[i]);
+      }
+    }
+
+    setTimers(novaLista);
   }
 
   function formatarTempo(total) { //transformação dos segundos totais no formato de relogio
@@ -72,7 +125,7 @@ export default function Temporizador() {
     const s = total % 60; //resto segundos
     const minFormatado = m < 10 ? "0" + m : m; //add um zero a esquerda se for menor que 10
     const segFormatado = s < 10 ? "0" + s : s; //add um zero nos segs
-    return `${minFormatado}:${segFormatado}`; //retorna um texto pro visor
+    return minFormatado + ":" + segFormatado; //retorna um texto pro visor
   }
 
   return ( //cabeçalho arredondado em cima

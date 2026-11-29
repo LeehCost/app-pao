@@ -1,4 +1,3 @@
-
 import React, { useState, useCallback } from "react"; //importação react e o hook usestate para guardar dados na tela
 import { View, Text, TextInput, TouchableOpacity, FlatList, Alert } from "react-native"; //componentes visuais e a caixinha de aviso
 import { useFocusEffect } from "expo-router";
@@ -15,7 +14,7 @@ export default function Home() {
   const [insumo, setInsumo] = useState(""); //textinput, guarda o que for digitado
   const [listaFaltas, setListaFaltas] = useState([]); 
 
-  useFocusEffect(
+  useFocusEffect( //roda automaticamente sempre que entra ou sai da tela em questao, o useeffect é nativo do react ao contrario do usefocuseffect que é da biblioteca react navigation e roda apenas quando o componente é atualizado, desmontado ou montado.
     useCallback(() => {
       carregarDados();
     }, [])
@@ -23,24 +22,33 @@ export default function Home() {
 
   async function carregarDados() {
     const nomeSalvo = await AsyncStorage.getItem("@usuario_nome");
-    if (nomeSalvo) setNomeUsuario(nomeSalvo);
+    if (nomeSalvo !== null) {
+      setNomeUsuario(nomeSalvo);
+    }
 
     const faltasSalvas = await AsyncStorage.getItem("@lista_faltas"); //busca na memoria do aparelho o que está salvo
-    if (faltasSalvas) setListaFaltas(JSON.parse(faltasSalvas));
+    if (faltasSalvas !== null) {
+      setListaFaltas(JSON.parse(faltasSalvas));
+    }
 
     try {
       const snapProducao = await getDocs(collection(db, "producao"));
+      const documentos = snapProducao.docs;
 
-      const itens = snapProducao.docs.map((d) => d.data());
+      setTotalFornadas(documentos.length);
 
-      setTotalFornadas(itens.length);
+      let contadorPendentes = 0;
+      for (let i = 0; i < documentos.length; i++) {
+        const dadosItem = documentos[i].data();
+        if (dadosItem.status !== "Pronto") {
+          contadorPendentes = contadorPendentes + 1;
+        }
+      }
 
-      const pendentes = itens.filter(
-        (item) => (item.status || "Em preparo") !== "Pronto"
-      );
-
-      setTarefasPendentes(pendentes.length);
-    } catch (erro) {}
+      setTarefasPendentes(contadorPendentes);
+    } catch (erro) {
+      console.log(erro);
+    }
   }
 
   async function adicionarFalta() { //funçao assincrona executada ao salvar
@@ -49,14 +57,24 @@ export default function Home() {
       return;
     }
 
-    const novaLista = [{ id: Date.now().toString(), nome: insumo }, ...listaFaltas];
+    const novoItem = {
+      id: String(Date.now()),
+      nome: insumo,
+    };
+
+    const novaLista = [novoItem].concat(listaFaltas);
     setListaFaltas(novaLista);
     await AsyncStorage.setItem("@lista_faltas", JSON.stringify(novaLista)); //grava o texto
     setInsumo(""); //limpa a caixa do texto
   }
 
   async function removerFalta(id) {
-    const novaLista = listaFaltas.filter((item) => item.id !== id);
+    const novaLista = [];
+    for (let i = 0; i < listaFaltas.length; i++) {
+      if (listaFaltas[i].id !== id) {
+        novaLista.push(listaFaltas[i]);
+      }
+    }
     setListaFaltas(novaLista);
     await AsyncStorage.setItem("@lista_faltas", JSON.stringify(novaLista));
   }
@@ -115,3 +133,4 @@ export default function Home() {
     </View>
   );
 }
+//obs: função assíncrona é uma função que pode pausar enquanto realiza uma outra tarefa mais demorada, utiliza o await pra aguardar e retorna uma promise, nao sendo necessario o bloqueio da execução.

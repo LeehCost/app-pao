@@ -14,12 +14,18 @@ export default function Producao() {
   async function buscarProducao() { //função que busca os paes salvos(primeiro nuvem, depois no cel se estiver offline)
     try {
       const dados = await getDocs(collection(db, "producao")); //vai no firebase e pega todos os itens da coleção producao
-      const itens = dados.docs.map((doc) => ({ //transformação dos docs do firebase em um obj para a lista
-        id: doc.id,
-        nome: doc.data().nome,
-        quantidade: doc.data().quantidade,
-        status: doc.data().status || "Em preparo",
-      }));
+      const itens = dados.docs.map((doc) => { //transformação dos docs do firebase em um obj para a lista
+        let statusAtual = doc.data().status;
+        if (!statusAtual) {
+          statusAtual = "Em preparo";
+        }
+        return {
+          id: doc.id,
+          nome: doc.data().nome,
+          quantidade: doc.data().quantidade,
+          status: statusAtual,
+        };
+      });
       setListaProducao(itens); //atualiza a lista na tela com os dados da nuvem
       await AsyncStorage.setItem("@producao_offline", JSON.stringify(itens)); //salva uma cópia no celular, para uso offline
     } catch (erro) { //se estiver sem net e der erro no firebase
@@ -59,9 +65,15 @@ export default function Producao() {
   }
 
   async function alterarStatus(item) {
-    const status = ["Em preparo", "No forno", "Pronto"];
-    const atual = status.indexOf(item.status);
-    const proximoStatus = status[(atual + 1) % status.length];
+    let proximoStatus = "Em preparo";
+
+    if (item.status === "Em preparo") {
+      proximoStatus = "No forno";
+    } else if (item.status === "No forno") {
+      proximoStatus = "Pronto";
+    } else {
+      proximoStatus = "Em preparo";
+    }
 
     try {
       await updateDoc(doc(db, "producao", item.id), {

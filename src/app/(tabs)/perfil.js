@@ -1,13 +1,5 @@
-
 import React, { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Image,
-  Alert,
-  ScrollView,
-} from "react-native";
+import {View,Text,TouchableOpacity, Image, Alert, ScrollView} from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -134,7 +126,7 @@ export default function Perfil() {
         <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10 }}>
           <MaterialIcons name="location-on" size={22} color="#C67C4E" />
           <Text style={[styles.cardTexto, { marginLeft: 8 }]}>
-            Matriz - Rio de Janeiro
+             Rio de Janeiro
           </Text>
         </View>
       </View>
